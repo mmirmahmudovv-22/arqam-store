@@ -145,7 +145,7 @@ textarea{min-height:72px;resize:vertical}
   <div class="ok">
     <div class="ar goldtext" aria-hidden="true">شكرا</div>
     <h2>Buyurtma yuborildi</h2>
-    <p id="doneText">Sotuvchi buyurtmani tasdiqlagach, bot orqali xabar keladi.</p>
+    <p id="doneText">To'lov ma'lumotlari bot chatiga yuboriladi.</p>
     <p class="hint" id="doneHint"></p>
   </div>
   <div class="bar"><button data-home><span>Do'konga qaytish</span><span>↺</span></button></div>
@@ -159,6 +159,7 @@ const inTg = !!(tg && tg.initData);
 if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#110a0f"); tg.setBackgroundColor("#110a0f"); } catch (e) {} }
 
 const CATS = [["all","Hammasi"],["daftar","Daftarlar"],["raskraska","Raskraskalar"],["ruchka","Ruchkalar"],["qogoz","Qog'oz"],["toplam","To'plamlar"]];
+const ORDER_URL = "https://bintumaruvf-bot.mmirmahmudovv.workers.dev/order";
 const DELIVERY = [["toshkent","Toshkent bo'ylab","Kuryer / taksi orqali"],["viloyat","Viloyatlarga","Pochta yoki BTS orqali"],["olib","O'zim olib ketaman","Manzil kerak emas"]];
 const PAY = [["karta","Karta orqali o'tkazma","Buyurtma tasdiqlangach karta raqami yuboriladi, chekni botga tashlaysiz"],["naqd","Naqd, qabul qilganda","Mahsulotni olganingizda to'laysiz"]];
 
@@ -250,19 +251,22 @@ function submit() {
   $("e-addr").textContent = del !== "olib" && addr.length < 5 ? (ok = false, "Manzilni yozing") : "";
   if (!ok) { const e = document.querySelector(".err:not(:empty)"); if (e) e.scrollIntoView({block:"center"}); return; }
   const order = { v: 1, items: Object.entries(cart).filter(([id]) => byId(id)), total: sum(), name: name.slice(0, 60), phone: "+998" + digits.slice(-9), delivery: del, address: del === "olib" ? "" : addr.slice(0, 300), pay: val("pay"), note: $("f-note").value.trim().slice(0, 300) };
-  if (inTg && tg.initDataUnsafe && tg.initDataUnsafe.query_id) {
-    toast("Buyurtmani yuborish uchun do'konni chatdagi pastki «🛍 Do'konni ochish» tugmasi orqali oching. Savatingiz saqlanib qoladi.");
+  if (inTg) {
+    const btn = $("submit"); if (btn.disabled) return;
+    btn.disabled = true; btn.style.opacity = .6; $("subSum").textContent = "Yuborilmoqda…";
+    fetch(ORDER_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initData: tg.initData, order }) })
+      .then(r => r.json())
+      .then(res => {
+        if (!res.ok) throw new Error(res.error || "xato");
+        cart = {}; save(); all();
+        $("doneText").textContent = `Buyurtma #${res.id} qabul qilindi! To'lov ma'lumotlari bot chatiga yuboriladi.`;
+        $("doneHint").textContent = "";
+        if (tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("success");
+        show("done");
+      })
+      .catch(() => toast("Buyurtma yuborilmadi. Internetni tekshirib, qaytadan urinib ko'ring."))
+      .finally(() => { btn.disabled = false; btn.style.opacity = 1; $("subSum").textContent = som(sum()); });
     return;
-  }
-  if (inTg && tg.sendData) {
-    try {
-      tg.sendData(JSON.stringify(order));   // bot oladi, ilova yopiladi
-      cart = {}; save();
-      return;
-    } catch (err) {
-      toast("Buyurtmani yuborish uchun do'konni chatdagi pastki «🛍 Do'konni ochish» tugmasi orqali oching. Savatingiz saqlanib qoladi.");
-      return;
-    }
   }
   $("doneHint").textContent = "Ko'rish rejimi: buyurtma faqat Telegram ichida botga yuboriladi. Bu yerda hech narsa yuborilmadi.";
   cart = {}; save(); all(); show("done");
