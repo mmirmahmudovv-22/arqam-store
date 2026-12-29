@@ -67,7 +67,10 @@ header p{margin:10px auto 0;color:var(--mute);font-size:14px;max-width:32ch}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 35%)}
 .bar button{width:100%;max-width:640px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(180deg,var(--gold2),var(--gold) 60%,var(--gold3));color:var(--on);border-radius:999px;padding:0 24px;height:56px;font-weight:700;font-size:16px;box-shadow:0 8px 28px rgba(214,178,110,.25)}
 .bar[hidden]{display:none}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:608px;margin:0 auto;background:#2a1a22;border:1px solid var(--gold);color:var(--ink);border-radius:14px;padding:14px 16px;font-size:14.5px;line-height:1.45;z-index:20;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast[hidden]{display:none}
 </style>
+<div class="toast" id="toast" role="alert" hidden></div>
 <div class="bar" id="bar" hidden><button id="openCart"><span id="barCount"></span><span id="barSum"></span></button></div>
 
 <style>
@@ -235,6 +238,9 @@ $("o-del").addEventListener("change", syncAddr);
 
 if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) $("f-name").value = [tg.initDataUnsafe.user.first_name, tg.initDataUnsafe.user.last_name].filter(Boolean).join(" ");
 
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 7000); }
+
 function submit() {
   const name = $("f-name").value.trim(), phone = $("f-phone").value.trim(), addr = $("f-addr").value.trim(), del = val("del");
   const digits = phone.replace(/\D/g, "");
@@ -244,16 +250,17 @@ function submit() {
   $("e-addr").textContent = del !== "olib" && addr.length < 5 ? (ok = false, "Manzilni yozing") : "";
   if (!ok) { const e = document.querySelector(".err:not(:empty)"); if (e) e.scrollIntoView({block:"center"}); return; }
   const order = { v: 1, items: Object.entries(cart).filter(([id]) => byId(id)), total: sum(), name: name.slice(0, 60), phone: "+998" + digits.slice(-9), delivery: del, address: del === "olib" ? "" : addr.slice(0, 300), pay: val("pay"), note: $("f-note").value.trim().slice(0, 300) };
+  if (inTg && tg.initDataUnsafe && tg.initDataUnsafe.query_id) {
+    toast("Buyurtmani yuborish uchun do'konni chatdagi pastki «🛍 Do'konni ochish» tugmasi orqali oching. Savatingiz saqlanib qoladi.");
+    return;
+  }
   if (inTg && tg.sendData) {
     try {
       tg.sendData(JSON.stringify(order));   // bot oladi, ilova yopiladi
       cart = {}; save();
       return;
     } catch (err) {
-      $("doneHint").textContent = "";
-      $("e-addr").textContent = "";
-      $("e-name").textContent = "Buyurtma yuborilmadi: do'konni botdagi pastki «🛍 Do'konni ochish» tugmasi orqali oching.";
-      $("e-name").scrollIntoView({block:"center"});
+      toast("Buyurtmani yuborish uchun do'konni chatdagi pastki «🛍 Do'konni ochish» tugmasi orqali oching. Savatingiz saqlanib qoladi.");
       return;
     }
   }
